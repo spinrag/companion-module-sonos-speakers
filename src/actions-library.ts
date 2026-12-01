@@ -36,12 +36,21 @@ function isStreamUri(uri: string): boolean {
  * Play a favourite (or radio station) like the Sonos app does:
  * streams are loaded directly, containers (albums, playlists etc) replace the queue and play from the start.
  */
-async function playLibraryItem(device: SonosDevice, item: LibTrack, what: string): Promise<void> {
+/**
+ * Start playing an item and return straight away: the speaker loads it in the background (see QueueLoader).
+ * A failure while loading is logged, as the button press has already returned.
+ */
+function playLibraryItem(ctx: SonosContext, device: SonosDevice, item: LibTrack, what: string): void {
 	const uri = item.TrackUri
 	if (!uri) {
 		throw new Error(`Sonos: ${what} failed: '${item.Title ?? 'item'}' has no playable URI`)
 	}
 	const metadata = metadataForSoap(item.ResMD || MetaDataHelper.TrackToMetaData(item))
+	const coordinator = device.Coordinator
+	void ctx.queueLoader.run(coordinator.Uuid, async () => loadAndPlay(device, uri, metadata, what))
+}
+
+async function loadAndPlay(device: SonosDevice, uri: string, metadata: string, what: string): Promise<void> {
 	const coordinator = device.Coordinator
 	const transport = coordinator.AVTransportService
 
@@ -106,7 +115,7 @@ export function GetLibraryActions(
 				const name = getOptString(action, 'favourite')
 				const item = findByName(ctx.favourites, name)
 				if (!item) throw new Error(`Sonos: Play favourite failed: no favourite matching '${name}'`)
-				await playLibraryItem(device, item, 'Play favourite')
+				playLibraryItem(ctx, device, item, 'Play favourite')
 			},
 		},
 		[ActionId.PlayRadioStation]: {
@@ -119,7 +128,7 @@ export function GetLibraryActions(
 				const name = getOptString(action, 'station')
 				const item = findByName(ctx.radioStations, name)
 				if (!item) throw new Error(`Sonos: Play radio station failed: no station matching '${name}'`)
-				await playLibraryItem(device, item, 'Play radio station')
+				playLibraryItem(ctx, device, item, 'Play radio station')
 			},
 		},
 		[ActionId.RefreshLists]: {

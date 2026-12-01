@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ActionId, GetActionsList } from '../actions.js'
+import { QueueLoader } from '../queue-loader.js'
 import type { LibAlarm, LibTrack } from '../sonos-context.js'
 import { fakeContext, fakeDevice, runAction, withMocks } from './helpers.js'
 
@@ -128,6 +129,38 @@ describe('favourites and radio stations', () => {
 		it.each(['nothing like it', '', '   '])('reports no match for %j', async (name) => {
 			await expect(play(name)).rejects.toThrow('no favourite matching')
 		})
+	})
+
+	it('returns from the button press before a long playlist has finished loading', async () => {
+		const device = libraryDevice()
+		let finishQueueing = (): void => {}
+		device.AVTransportService.AddURIToQueue.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishQueueing = resolve
+			}),
+		)
+		const ctx = fakeContext([device], { favourites: [album] })
+		// Return from the press without waiting for the background load, as Companion does
+		const idle = vi.spyOn(ctx.queueLoader, 'idle').mockResolvedValueOnce()
+		await runAction(ctx, ActionId.PlayFavourite, { device: 'A', favourite: 'Morning Mix' })
+		expect(idle).toHaveBeenCalledOnce()
+		expect(device.Play).not.toHaveBeenCalled()
+
+		finishQueueing()
+		await ctx.queueLoader.idle()
+		expect(device.Play).toHaveBeenCalledOnce()
+	})
+
+	it('logs a favourite which the speaker fails to load, as the press has already returned', async () => {
+		const device = libraryDevice()
+		device.AVTransportService.AddURIToQueue.mockRejectedValue(new Error('UPnPError 402'))
+		const onError = vi.fn()
+		const ctx = fakeContext([device], { favourites: [album], queueLoader: new QueueLoader(onError) })
+
+		await runAction(ctx, ActionId.PlayFavourite, { device: 'A', favourite: 'Morning Mix' })
+
+		expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('Sonos: Play favourite failed: UPnPError 402'))
+		expect(device.Play).not.toHaveBeenCalled()
 	})
 
 	it('reports an item which has no playable address', async () => {

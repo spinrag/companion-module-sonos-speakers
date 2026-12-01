@@ -5,6 +5,7 @@ import { AlbumArtService } from '../album-art.js'
 import { DeviceStateStore } from '../device-state.js'
 import { FeedbackId, GetFeedbacksList } from '../feedback.js'
 import { ProgressViewStore } from '../progress-view.js'
+import { QueueLoader } from '../queue-loader.js'
 import type { SonosContext } from '../sonos-context.js'
 import { VolumeFader } from '../volume-fade.js'
 
@@ -70,6 +71,7 @@ export function fakeContext(devices: FakeDevice[], overrides: Partial<SonosConte
 		fader: new VolumeFader(),
 		progressView: new ProgressViewStore(),
 		redrawProgress: vi.fn(),
+		queueLoader: new QueueLoader(),
 		// Tests never use the network, so there is no art unless a test provides it
 		art: new AlbumArtService(async () => {
 			throw new Error('no network in tests')
@@ -92,6 +94,8 @@ export async function runAction(ctx: SonosContext, id: ActionId, options: Record
 	const definition = GetActionsList(ctx)[id]
 	if (!definition) throw new Error(`No action ${id}`)
 	await definition.callback({ id: 'test', actionId: id, controlId: 'test', options } as never, {} as never)
+	// Favourites load in the background; wait for them so tests can check what was sent
+	await ctx.queueLoader.idle()
 }
 
 /** Evaluate a feedback the way Companion does when it redraws a button */

@@ -2,6 +2,7 @@ import type { MetaDataHelper, SonosDevice, SonosManager } from '@svrooij/sonos'
 import type { AlbumArtService } from './album-art.js'
 import type { DeviceStateStore } from './device-state.js'
 import type { ProgressViewStore } from './progress-view.js'
+import type { QueueLoader } from './queue-loader.js'
 import type { VolumeFader } from './volume-fade.js'
 
 /** The library's track type, which is not exported from the package root */
@@ -23,6 +24,8 @@ export interface SonosContext {
 	redrawProgress: () => void
 	/** Runs volume fades, one per speaker */
 	fader: VolumeFader
+	/** Loads favourites and radio stations in the background, one at a time per group */
+	queueLoader: QueueLoader
 	/** Sonos favourites, loaded when connecting */
 	favourites: LibTrack[]
 	/** TuneIn "My Radio Stations", loaded when connecting */

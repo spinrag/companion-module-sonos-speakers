@@ -16,6 +16,7 @@ import { FeedbackId, GetFeedbacksList } from './feedback.js'
 import { GetPresetsList } from './presets.js'
 import { AlbumArtService } from './album-art.js'
 import { ProgressViewStore } from './progress-view.js'
+import { QueueLoader } from './queue-loader.js'
 import { InitVariables, updateProgressVariables, updateVariables } from './variables.js'
 import { VolumeFader } from './volume-fade.js'
 import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@companion-module/base'
@@ -164,6 +165,7 @@ export default class ControllerInstance extends InstanceBase<ModuleTypes> {
 			fader: new VolumeFader(),
 			progressView: new ProgressViewStore(),
 			redrawProgress: () => this.checkFeedbacks(FeedbackId.Progress),
+			queueLoader: new QueueLoader((e) => this.log('warn', e instanceof Error ? e.message : String(e))),
 			favourites: [],
 			radioStations: [],
 			alarms: [],
