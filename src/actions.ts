@@ -6,7 +6,7 @@ import { GetLibraryActions } from './actions-library.js'
 import { GetPlaybackActions } from './actions-playback.js'
 import { GetProgressActions } from './actions-progress.js'
 import type { SonosContext } from './sonos-context.js'
-import { failed, getOptSeconds } from './action-utils.js'
+import { failed, getOptSeconds, metadataForSoap } from './action-utils.js'
 import { DevicePicker, FadePicker, MutedPicker, VolumePicker } from './choices.js'
 import type { CompanionActionEvent, CompanionInputFieldNumber } from '@companion-module/base'
 import type { ActionDefs, AllActionDefs } from './types.js'
@@ -200,7 +200,7 @@ export function GetActionsList(ctx: SonosContext): AllActionDefs {
 					await device.AVTransportService.SetAVTransportURI({
 						InstanceID: 0,
 						CurrentURI: streamUri,
-						CurrentURIMetaData: streamMetadata,
+						CurrentURIMetaData: metadataForSoap(streamMetadata),
 					}).catch((e) => {
 						throw new Error(`Sonos: LoadStreamUri failed: ${e}`)
 					})

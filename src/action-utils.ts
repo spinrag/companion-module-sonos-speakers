@@ -119,3 +119,14 @@ export async function clearQueue(device: SonosDevice): Promise<void> {
 	if (queue && queue.TotalMatches === 0) return
 	await coordinator.AVTransportService.RemoveAllTracksFromQueue()
 }
+
+/**
+ * Prepare DIDL-Lite metadata for a SOAP argument such as CurrentURIMetaData or EnqueuedURIMetaData.
+ * The Sonos library only XML-escapes metadata it builds from a track object; a string is sent as it is,
+ * so raw DIDL-Lite would arrive as nested elements and the speaker rejects the call (UPnP error 402).
+ * Metadata that is already escaped (it does not start with '<') is returned unchanged.
+ */
+export function metadataForSoap(metadata: string): string {
+	if (!metadata.trimStart().startsWith('<')) return metadata
+	return metadata.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}

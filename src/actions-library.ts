@@ -1,7 +1,15 @@
 import { MetaDataHelper, type SonosDevice } from '@svrooij/sonos'
 import type { CompanionInputFieldDropdown } from '@companion-module/base'
 import { ActionId } from './action-ids.js'
-import { clearQueue, failed, formatDuration, getDevice, getOptInt, getOptString } from './action-utils.js'
+import {
+	clearQueue,
+	failed,
+	formatDuration,
+	getDevice,
+	getOptInt,
+	getOptString,
+	metadataForSoap,
+} from './action-utils.js'
 import { DevicePicker } from './choices.js'
 import type { LibTrack, SonosContext } from './sonos-context.js'
 import type { ActionDefs } from './types.js'
@@ -33,7 +41,7 @@ async function playLibraryItem(device: SonosDevice, item: LibTrack, what: string
 	if (!uri) {
 		throw new Error(`Sonos: ${what} failed: '${item.Title ?? 'item'}' has no playable URI`)
 	}
-	const metadata = item.ResMD || MetaDataHelper.TrackToMetaData(item)
+	const metadata = metadataForSoap(item.ResMD || MetaDataHelper.TrackToMetaData(item))
 	const coordinator = device.Coordinator
 	const transport = coordinator.AVTransportService
 

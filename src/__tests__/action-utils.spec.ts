@@ -3,6 +3,7 @@ import {
 	clearQueue,
 	failed,
 	formatClock,
+	metadataForSoap,
 	formatDuration,
 	getOptBool,
 	getOptInt,
@@ -140,5 +141,25 @@ describe('formatClock', () => {
 
 	it('never shows a time below zero', () => {
 		expect(formatClock(-3)).toBe('0:00')
+	})
+})
+
+describe('metadataForSoap', () => {
+	it('escapes raw DIDL-Lite', () => {
+		expect(metadataForSoap('<item id="a">Tom &amp; Jerry</item>')).toBe(
+			'&lt;item id=&quot;a&quot;&gt;Tom &amp;amp; Jerry&lt;/item&gt;',
+		)
+	})
+
+	it('escapes when the DIDL-Lite starts with whitespace', () => {
+		expect(metadataForSoap('  <a/>')).toBe('  &lt;a/&gt;')
+	})
+
+	it('leaves metadata that is already escaped unchanged', () => {
+		expect(metadataForSoap('&lt;DIDL-Lite&gt;&lt;/DIDL-Lite&gt;')).toBe('&lt;DIDL-Lite&gt;&lt;/DIDL-Lite&gt;')
+	})
+
+	it('leaves empty metadata empty', () => {
+		expect(metadataForSoap('')).toBe('')
 	})
 })

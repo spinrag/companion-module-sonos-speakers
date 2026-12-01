@@ -26,6 +26,27 @@ const stream = track({ Title: 'Jazz FM', TrackUri: 'x-sonosapi-stream:s123', Res
 const album = track({ Title: 'Morning Mix', TrackUri: 'x-rincon-cpcontainer:abc', ResMD: '<album/>' })
 
 describe('favourites and radio stations', () => {
+	it('escapes DIDL-Lite metadata so the speaker receives it as text', async () => {
+		const device = libraryDevice()
+		const didl =
+			'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="1006206cspotify%3Aplaylist%3Aabc">' +
+			'<dc:title>Rock &amp; Roll</dc:title></item></DIDL-Lite>'
+		const playlist = track({
+			Title: 'Rock',
+			TrackUri: 'x-rincon-cpcontainer:1006206cspotify:playlist:abc',
+			ResMD: didl,
+		})
+		await runAction(fakeContext([device], { favourites: [playlist] }), ActionId.PlayFavourite, {
+			device: 'A',
+			favourite: 'Rock',
+		})
+
+		const sent = device.AVTransportService.AddURIToQueue.mock.calls[0][0].EnqueuedURIMetaData as string
+		expect(sent).not.toContain('<')
+		expect(sent).toContain('&lt;DIDL-Lite xmlns=&quot;urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/&quot;&gt;')
+		expect(sent).toContain('Rock &amp;amp; Roll')
+	})
+
 	it('loads a stream directly and plays it', async () => {
 		const device = libraryDevice()
 		await runAction(fakeContext([device], { favourites: [stream] }), ActionId.PlayFavourite, {
@@ -36,7 +57,7 @@ describe('favourites and radio stations', () => {
 		expect(device.AVTransportService.SetAVTransportURI).toHaveBeenCalledWith({
 			InstanceID: 0,
 			CurrentURI: 'x-sonosapi-stream:s123',
-			CurrentURIMetaData: '<radio/>',
+			CurrentURIMetaData: '&lt;radio/&gt;',
 		})
 		expect(device.AVTransportService.AddURIToQueue).not.toHaveBeenCalled()
 		expect(device.Play).toHaveBeenCalledOnce()
@@ -58,7 +79,7 @@ describe('favourites and radio stations', () => {
 		expect(device.AVTransportService.AddURIToQueue).toHaveBeenCalledWith({
 			InstanceID: 0,
 			EnqueuedURI: 'x-rincon-cpcontainer:abc',
-			EnqueuedURIMetaData: '<album/>',
+			EnqueuedURIMetaData: '&lt;album/&gt;',
 			DesiredFirstTrackNumberEnqueued: 0,
 			EnqueueAsNext: false,
 		})

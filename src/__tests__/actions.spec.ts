@@ -158,7 +158,7 @@ describe('Load Stream URI', () => {
 		expect(coordinator.AVTransportService.SetAVTransportURI).toHaveBeenCalledWith({
 			InstanceID: 0,
 			CurrentURI: uri,
-			CurrentURIMetaData: '<DIDL-Lite/>',
+			CurrentURIMetaData: '&lt;DIDL-Lite/&gt;',
 		})
 		expect(member.AVTransportService.SetAVTransportURI).not.toHaveBeenCalled()
 		expect(coordinator.Play).not.toHaveBeenCalled()
