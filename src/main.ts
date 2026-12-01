@@ -152,6 +152,12 @@ export default class ControllerInstance extends InstanceBase<ModuleTypes> {
 		const listener = SonosEventListener.DefaultInstance.GetStatus()
 		this.log('info', `Listening for speaker updates on ${listener.host}:${listener.port}`)
 
+		const renderingChanged = (_device: SonosDevice, what: 'volume' | 'mute'): void => {
+			if (generation !== this.generation) return
+			this.checkFeedbacks(what === 'volume' ? FeedbackId.Volume : FeedbackId.Mute)
+			updateVariables(this, manager, this.state, this.controlOnly)
+		}
+
 		const ctx: SonosContext = {
 			manager,
 			state: this.state,
@@ -161,7 +167,12 @@ export default class ControllerInstance extends InstanceBase<ModuleTypes> {
 				// Covers of the tracks the speakers play are served by the speakers themselves
 				trustedHosts: () => manager.Devices.map((d) => d.Host).filter((host): host is string => Boolean(host)),
 			}),
-			fader: new VolumeFader(),
+			// Show a volume as soon as the speaker accepts it, rather than when its event arrives
+			fader: new VolumeFader((device, volume) => {
+				this.state.setConfirmed(device.Uuid, { volume })
+				renderingChanged(device, 'volume')
+			}),
+			renderingChanged,
 			progressView: new ProgressViewStore(),
 			redrawProgress: () => this.checkFeedbacks(FeedbackId.Progress),
 			favourites: [],

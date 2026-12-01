@@ -46,8 +46,19 @@ interface RunningFade {
 	expected: Set<number> | undefined
 }
 
+/** Told about each volume a speaker has accepted, so it can be shown without waiting for the speaker's event */
+export type VolumeSetListener = (device: SonosDevice, volume: number) => void
+
 export class VolumeFader {
 	private readonly active = new Map<string, RunningFade>()
+
+	constructor(private readonly onVolumeSet?: VolumeSetListener) {}
+
+	/** Set the volume and report it once the speaker has accepted it */
+	private async setVolume(device: SonosDevice, volume: number): Promise<void> {
+		await device.SetVolume(volume)
+		this.onVolumeSet?.(device, volume)
+	}
 
 	/** Stop the fade of a speaker, leaving the volume where it got to */
 	public cancel(device: SonosDevice): void {
@@ -75,14 +86,14 @@ export class VolumeFader {
 	/** Set the volume straight away, cancelling a fade in progress */
 	public async set(device: SonosDevice, volume: number): Promise<void> {
 		this.cancel(device)
-		await device.SetVolume(volume)
+		await this.setVolume(device, volume)
 	}
 
 	/** Change the volume to `target` over `seconds`. Resolves when the fade has finished or was cancelled. */
 	public async fade(device: SonosDevice, target: number, seconds: number): Promise<void> {
 		if (!(seconds > 0)) {
 			this.cancel(device)
-			await device.SetVolume(target)
+			await this.setVolume(device, target)
 			return
 		}
 		await this.ramp(device, seconds, () => target)
@@ -92,7 +103,8 @@ export class VolumeFader {
 	public async fadeBy(device: SonosDevice, delta: number, seconds: number): Promise<void> {
 		if (!(seconds > 0)) {
 			this.cancel(device)
-			await device.SetRelativeVolume(delta)
+			const volume = await device.SetRelativeVolume(delta)
+			if (typeof volume === 'number') this.onVolumeSet?.(device, volume)
 			return
 		}
 		await this.ramp(device, seconds, (current) => Math.min(100, Math.max(0, current + delta)))
@@ -132,7 +144,7 @@ export class VolumeFader {
 				if (signal.aborted) return
 				// Noted before it is sent, as the speaker can report it before the request has finished
 				expected.add(volume)
-				await device.SetVolume(volume)
+				await this.setVolume(device, volume)
 			}
 		} finally {
 			if (this.active.get(device.Uuid) === fade) this.active.delete(device.Uuid)

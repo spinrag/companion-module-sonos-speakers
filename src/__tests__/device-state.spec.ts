@@ -78,6 +78,66 @@ describe('DeviceStateStore', () => {
 		})
 	})
 
+	describe('confirmed changes', () => {
+		it('shows a confirmed volume straight away, ahead of an older event', () => {
+			const device = fakeDevice('A', 'Kitchen', 40)
+			const store = new DeviceStateStore()
+			store.noteEvent('A', 'rendering')
+			vi.setSystemTime(2000)
+			store.setConfirmed('A', { volume: 45 })
+			expect(store.volume(asDevice(device))).toBe(45)
+		})
+
+		it('lets a newer event take over from a confirmed volume', () => {
+			const device = fakeDevice('A', 'Kitchen', 30)
+			const store = new DeviceStateStore()
+			store.setConfirmed('A', { volume: 45 })
+			vi.setSystemTime(2000)
+			store.noteEvent('A', 'rendering')
+			expect(store.volume(asDevice(device))).toBe(30)
+		})
+
+		it('lets a newer poll take over from a confirmed volume', () => {
+			const device = fakeDevice('A', 'Kitchen', 40)
+			const store = new DeviceStateStore()
+			store.setConfirmed('A', { volume: 45 })
+			vi.setSystemTime(2000)
+			store.setPolled('A', { volume: 20 })
+			expect(store.volume(asDevice(device))).toBe(20)
+		})
+
+		it('shows a confirmed mute, and keeps it apart from the volume', () => {
+			const device = fakeDevice('A', 'Kitchen', 40)
+			const store = new DeviceStateStore()
+			store.setConfirmed('A', { volume: 45 })
+			vi.setSystemTime(2000)
+			store.noteEvent('A', 'rendering')
+			vi.setSystemTime(3000)
+			store.setConfirmed('A', { muted: true })
+			expect(store.muted(asDevice(device))).toBe(true)
+			// Confirming the mute later does not make the earlier volume newer than the event
+			expect(store.volume(asDevice(device))).toBe(40)
+		})
+
+		it('still reports full volume for speakers with a fixed volume', () => {
+			const device = fakeDevice('A', 'Port', 12)
+			const store = new DeviceStateStore()
+			store.setPolled('A', { volume: 12, fixedVolume: true })
+			vi.setSystemTime(2000)
+			store.setConfirmed('A', { volume: 30 })
+			expect(store.volume(asDevice(device))).toBe(100)
+		})
+
+		it('forgets confirmed changes when cleared', () => {
+			const device = fakeDevice('A', 'Kitchen', 40)
+			const store = new DeviceStateStore()
+			store.setConfirmed('A', { volume: 45, muted: true })
+			store.clear()
+			expect(store.volume(asDevice(device))).toBe(40)
+			expect(store.muted(asDevice(device))).toBe(false)
+		})
+	})
+
 	describe('setPolled', () => {
 		it('reports whether anything changed', () => {
 			const store = new DeviceStateStore()

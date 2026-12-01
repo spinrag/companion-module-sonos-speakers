@@ -120,7 +120,8 @@ export function GetActionsList(ctx: SonosContext): AllActionDefs {
 			if (device) {
 				let muted = action.options.muted === 'mute'
 				if (action.options.muted === 'toggle') {
-					muted = !device.Muted
+					// The library does not record mute changes sent from here, so toggle from what the module knows
+					muted = !(ctx.state.muted(device) ?? false)
 				}
 
 				await device.RenderingControlService.SetMute({
@@ -130,6 +131,9 @@ export function GetActionsList(ctx: SonosContext): AllActionDefs {
 				}).catch((e) => {
 					throw new Error(`Sonos: Set muted failed: ${e}`)
 				})
+				// Show the change as soon as the speaker accepts it, rather than when its event arrives
+				ctx.state.setConfirmed(device.Uuid, { muted })
+				ctx.renderingChanged(device, 'mute')
 			}
 		},
 	}

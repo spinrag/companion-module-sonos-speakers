@@ -61,6 +61,8 @@ export class DeviceStateStore {
 	private readonly tracks = new Map<string, Track>()
 	private readonly polledAt = new Map<string, number>()
 	private readonly eventAt = new Map<string, number>()
+	private readonly confirmedVolume = new Map<string, { value: number; at: number }>()
+	private readonly confirmedMuted = new Map<string, { value: boolean; at: number }>()
 	private readonly positions = new Map<string, TrackPosition>()
 	private readonly missedReads = new Map<string, number>()
 
@@ -69,6 +71,8 @@ export class DeviceStateStore {
 		this.tracks.clear()
 		this.polledAt.clear()
 		this.eventAt.clear()
+		this.confirmedVolume.clear()
+		this.confirmedMuted.clear()
 		this.positions.clear()
 		this.missedReads.clear()
 	}
@@ -150,6 +154,21 @@ export class DeviceStateStore {
 	}
 
 	/**
+	 * Record a volume or mute which a speaker has confirmed in reply to a change sent from here.
+	 * It is shown straight away, instead of waiting for the speaker's event, until an event or poll is newer.
+	 */
+	public setConfirmed(uuid: string, change: { volume?: number; muted?: boolean }): void {
+		const at = Date.now()
+		if (change.volume !== undefined) this.confirmedVolume.set(uuid, { value: change.volume, at })
+		if (change.muted !== undefined) this.confirmedMuted.set(uuid, { value: change.muted, at })
+	}
+
+	/** Whether a value confirmed at `at` is at least as recent as the latest rendering event and poll */
+	private confirmedIsLatest(uuid: string, at: number): boolean {
+		return at >= (this.eventAt.get(`${uuid}:rendering`) ?? 0) && at >= (this.polledAt.get(uuid) ?? 0)
+	}
+
+	/**
 	 * Whether the value cached from speaker events is at least as recent as the polled value.
 	 * If events stop arriving, the polled value takes over rather than the cache going stale.
 	 */
@@ -172,6 +191,8 @@ export class DeviceStateStore {
 		const polled = this.polled.get(device.Uuid)
 		// Speakers with a fixed volume (Connect, Port) always output at full volume
 		if (polled?.fixedVolume) return 100
+		const confirmed = this.confirmedVolume.get(device.Uuid)
+		if (confirmed && this.confirmedIsLatest(device.Uuid, confirmed.at)) return confirmed.value
 		return this.pick(device.Uuid, 'rendering', device.Volume, polled?.volume)
 	}
 
@@ -180,6 +201,8 @@ export class DeviceStateStore {
 	}
 
 	public muted(device: SonosDevice): boolean | undefined {
+		const confirmed = this.confirmedMuted.get(device.Uuid)
+		if (confirmed && this.confirmedIsLatest(device.Uuid, confirmed.at)) return confirmed.value
 		return this.pick(device.Uuid, 'rendering', device.Muted, this.polled.get(device.Uuid)?.muted)
 	}
 

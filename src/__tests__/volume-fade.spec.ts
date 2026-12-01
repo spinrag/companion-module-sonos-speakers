@@ -422,3 +422,47 @@ describe('cancelAll', () => {
 		expect(device.SetVolume).toHaveBeenLastCalledWith(90)
 	})
 })
+
+describe('VolumeFader reporting accepted volumes', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('reports a volume set straight away', async () => {
+		const device = fakeDevice('A', 'Kitchen', 50)
+		const listener = vi.fn()
+		await new VolumeFader(listener).fade(asDevice(device), 20, 0)
+		expect(listener).toHaveBeenCalledExactlyOnceWith(asDevice(device), 20)
+	})
+
+	it('reports the volume a speaker ended up at after a relative change', async () => {
+		const device = fakeDevice('A', 'Kitchen', 50)
+		device.SetRelativeVolume.mockResolvedValue(55)
+		const listener = vi.fn()
+		await new VolumeFader(listener).fadeBy(asDevice(device), 5, 0)
+		expect(device.SetRelativeVolume).toHaveBeenCalledExactlyOnceWith(5)
+		expect(listener).toHaveBeenCalledExactlyOnceWith(asDevice(device), 55)
+	})
+
+	it('reports every step of a fade', async () => {
+		const device = fakeDevice('A', 'Kitchen', 50)
+		const listener = vi.fn()
+		const done = new VolumeFader(listener).fade(asDevice(device), 0, 2)
+		await vi.advanceTimersByTimeAsync(2000)
+		await done
+		const reported = listener.mock.calls.map(([, v]) => v as number)
+		expect(reported).toEqual(device.SetVolume.mock.calls.map(([v]) => v as number))
+		expect(reported.at(-1)).toBe(0)
+	})
+
+	it('does not report a volume the speaker refused', async () => {
+		const device = fakeDevice('A', 'Kitchen', 50)
+		device.SetVolume.mockRejectedValue(new Error('refused'))
+		const listener = vi.fn()
+		await expect(new VolumeFader(listener).fade(asDevice(device), 20, 0)).rejects.toThrow('refused')
+		expect(listener).not.toHaveBeenCalled()
+	})
+})

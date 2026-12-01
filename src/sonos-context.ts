@@ -23,6 +23,8 @@ export interface SonosContext {
 	redrawProgress: () => void
 	/** Runs volume fades, one per speaker */
 	fader: VolumeFader
+	/** Redraw the buttons and variables showing the volume or mute of a speaker, after a change it has confirmed */
+	renderingChanged: (device: SonosDevice, what: 'volume' | 'mute') => void
 	/** Sonos favourites, loaded when connecting */
 	favourites: LibTrack[]
 	/** TuneIn "My Radio Stations", loaded when connecting */

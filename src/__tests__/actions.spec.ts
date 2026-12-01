@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActionId, GetActionsList } from '../actions.js'
-import { fakeContext, fakeDevice, runAction, withMocks } from './helpers.js'
+import { asDevice, fakeContext, fakeDevice, runAction, withMocks } from './helpers.js'
 
 const run = runAction
 
@@ -224,6 +224,33 @@ describe('basic playback actions', () => {
 		it('toggles from the current state', async () => {
 			expect(await mutedAfter('toggle', false)).toBe(true)
 			expect(await mutedAfter('toggle', true)).toBe(false)
+		})
+
+		it('shows the change as soon as the speaker accepts it', async () => {
+			const device = playbackDevice()
+			device.Muted = false
+			const ctx = fakeContext([device])
+			await run(ctx, ActionId.Mute, { device: 'A', muted: 'mute' })
+			expect(ctx.state.muted(asDevice(device))).toBe(true)
+			expect(ctx.renderingChanged).toHaveBeenCalledExactlyOnceWith(asDevice(device), 'mute')
+		})
+
+		it('toggles twice in a row without waiting for the speaker event', async () => {
+			const device = playbackDevice()
+			device.Muted = false
+			const ctx = fakeContext([device])
+			await run(ctx, ActionId.Mute, { device: 'A', muted: 'toggle' })
+			await run(ctx, ActionId.Mute, { device: 'A', muted: 'toggle' })
+			const sent = device.RenderingControlService.SetMute.mock.calls.map(([arg]) => arg.DesiredMute as boolean)
+			expect(sent).toEqual([true, false])
+		})
+
+		it('does not show a change the speaker refused', async () => {
+			const device = playbackDevice()
+			device.RenderingControlService.SetMute.mockRejectedValue(new Error('boom'))
+			const ctx = fakeContext([device])
+			await expect(run(ctx, ActionId.Mute, { device: 'A', muted: 'mute' })).rejects.toThrow('Set muted failed')
+			expect(ctx.renderingChanged).not.toHaveBeenCalled()
 		})
 	})
 })

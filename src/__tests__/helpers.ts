@@ -68,6 +68,7 @@ export function fakeContext(devices: FakeDevice[], overrides: Partial<SonosConte
 		state: new DeviceStateStore(),
 		controlOnly: undefined,
 		fader: new VolumeFader(),
+		renderingChanged: vi.fn(),
 		progressView: new ProgressViewStore(),
 		redrawProgress: vi.fn(),
 		// Tests never use the network, so there is no art unless a test provides it
