@@ -1,4 +1,4 @@
-import { SonosDevice, SonosEventListener, SonosEvents, SonosManager } from '@svrooij/sonos'
+import { ServiceEvents, SonosDevice, SonosEventListener, SonosEvents, SonosManager } from '@svrooij/sonos'
 import type { SonosContext } from './sonos-context.js'
 import { GetActionsList } from './actions.js'
 import {
@@ -16,6 +16,7 @@ import { FeedbackId, GetFeedbacksList } from './feedback.js'
 import { GetPresetsList } from './presets.js'
 import { AlbumArtService } from './album-art.js'
 import { ProgressViewStore } from './progress-view.js'
+import { ListWatcher, type ListVersions } from './list-watcher.js'
 import { InitVariables, updateProgressVariables, updateVariables } from './variables.js'
 import { VolumeFader } from './volume-fade.js'
 import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@companion-module/base'
@@ -72,6 +73,10 @@ export default class ControllerInstance extends InstanceBase<ModuleTypes> {
 	private configuredSpeaker: string | undefined
 	/** Incremented on every (re)initialisation so stale async results can be ignored */
 	private generation = 0
+	/** Reloads the favourites, radio stations and alarms when the speakers report a change */
+	private listWatcher: ListWatcher | undefined
+	/** Removes the listeners for list changes, which unsubscribes from those speaker events */
+	private listUnsubscribers: (() => void)[] = []
 
 	/**
 	 * Main initialization function called once the module
@@ -188,6 +193,27 @@ export default class ControllerInstance extends InstanceBase<ModuleTypes> {
 		this.checkAllFeedbacks()
 		this.startPolling(config.pollInterval ?? DEFAULT_POLL_INTERVAL, generation)
 		this.startProgressTimer(generation)
+		this.watchLists(manager, ctx, generation)
+	}
+
+	/** Reload the favourites, radio stations and alarms whenever they are changed, for example in the Sonos app */
+	private watchLists(manager: SonosManager, ctx: SonosContext, generation: number): void {
+		const watcher = new ListWatcher(() => {
+			if (generation !== this.generation) return
+			this.log('info', 'Favourites, radio stations or alarms changed, reloading them')
+			ctx.refresh().catch((e) => this.log('warn', `Failed to reload favourites, radio stations and alarms: ${e}`))
+		})
+		this.listWatcher = watcher
+		const onEvent = (event: ListVersions): void => watcher.note(event)
+		for (const device of manager.Devices) {
+			// Adding a listener subscribes to the speaker's events, and removing it unsubscribes
+			device.ContentDirectoryService.Events.on(ServiceEvents.ServiceEvent, onEvent)
+			device.AlarmClockService.Events.on(ServiceEvents.ServiceEvent, onEvent)
+			this.listUnsubscribers.push(() => {
+				device.ContentDirectoryService.Events.removeListener(ServiceEvents.ServiceEvent, onEvent)
+				device.AlarmClockService.Events.removeListener(ServiceEvents.ServiceEvent, onEvent)
+			})
+		}
 	}
 
 	/** Choose the network interface the speakers send their updates to. The listener is shared by the whole process. */
@@ -353,6 +379,15 @@ export default class ControllerInstance extends InstanceBase<ModuleTypes> {
 			this.pollSoonTimer = undefined
 		}
 		this.pollAgain = undefined
+		this.listWatcher?.cancel()
+		this.listWatcher = undefined
+		for (const unsubscribe of this.listUnsubscribers.splice(0)) {
+			try {
+				unsubscribe()
+			} catch {
+				// The speaker may already be gone
+			}
+		}
 		try {
 			this.manager.CancelSubscription()
 		} catch {

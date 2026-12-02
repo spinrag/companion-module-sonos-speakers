@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { SonosEvents } from '@svrooij/sonos'
+import { ServiceEvents, SonosEvents } from '@svrooij/sonos'
 import type { DeviceConfig } from '../config.js'
 import { VolumeFader } from '../volume-fade.js'
 import { fakeDevice, withMocks } from './helpers.js'
@@ -56,7 +56,8 @@ function sonosDevice(uuid: string, name: string, volume = 40) {
 		CancelEvents: vi.fn(),
 		GetFavorites: resolved({ Result: [{ Title: 'Morning', TrackUri: 'x-sonosapi-stream:1' }] }),
 		GetFavoriteRadioStations: resolved({ Result: [] }),
-		AlarmClockService: { ListAndParseAlarms: resolved([]) },
+		AlarmClockService: { ListAndParseAlarms: resolved([]), Events: new EventEmitter() },
+		ContentDirectoryService: { Events: new EventEmitter() },
 		AVTransportService: {
 			GetTransportInfo: resolved({ CurrentTransportState: 'PLAYING' }),
 			GetTransportSettings: resolved({ PlayMode: 'NORMAL' }),
@@ -367,6 +368,70 @@ const GROUP_CHANGE_FEEDBACKS = [
 	'album_art',
 	'track_info',
 ]
+
+describe('reloading favourites, radio stations and alarms', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	const favouritesLoaded = (device: TestDevice): number => device.GetFavorites.mock.calls.length
+
+	it('reloads them a moment after a speaker reports that the favourites changed', async () => {
+		const device = sonosDevice('A', 'Kitchen')
+		const module = await start([device])
+		vi.useFakeTimers()
+		const events = device.ContentDirectoryService.Events
+		events.emit(ServiceEvents.ServiceEvent, { FavoritesUpdateID: 'RINCON_X,10' })
+		const before = favouritesLoaded(device)
+		module.call('setActionDefinitions').mockClear()
+
+		events.emit(ServiceEvents.ServiceEvent, { FavoritesUpdateID: 'RINCON_X,11' })
+		await vi.advanceTimersByTimeAsync(2000)
+
+		expect(favouritesLoaded(device)).toBe(before + 1)
+		expect(module.call('setActionDefinitions')).toHaveBeenCalled()
+	})
+
+	it('reloads them when the alarms change', async () => {
+		const device = sonosDevice('A', 'Kitchen')
+		await start([device])
+		vi.useFakeTimers()
+		const events = device.AlarmClockService.Events
+		events.emit(ServiceEvents.ServiceEvent, { AlarmListVersion: 'RINCON_X:5' })
+		const before = device.AlarmClockService.ListAndParseAlarms.mock.calls.length
+
+		events.emit(ServiceEvents.ServiceEvent, { AlarmListVersion: 'RINCON_X:6' })
+		await vi.advanceTimersByTimeAsync(2000)
+
+		expect(device.AlarmClockService.ListAndParseAlarms.mock.calls.length).toBe(before + 1)
+	})
+
+	it('does not reload for the first version each speaker reports, or for other changes such as the queue', async () => {
+		const kitchen = sonosDevice('A', 'Kitchen')
+		const office = sonosDevice('B', 'Office')
+		await start([kitchen, office])
+		vi.useFakeTimers()
+		const before = favouritesLoaded(kitchen)
+
+		kitchen.ContentDirectoryService.Events.emit(ServiceEvents.ServiceEvent, { FavoritesUpdateID: 'RINCON_X,10' })
+		office.ContentDirectoryService.Events.emit(ServiceEvents.ServiceEvent, { FavoritesUpdateID: 'RINCON_X,10' })
+		kitchen.ContentDirectoryService.Events.emit(ServiceEvents.ServiceEvent, { ContainerUpdateIDs: 'Q:0,7' })
+		await vi.advanceTimersByTimeAsync(5000)
+
+		expect(favouritesLoaded(kitchen)).toBe(before)
+	})
+
+	it('stops listening for changes when the module is destroyed', async () => {
+		const device = sonosDevice('A', 'Kitchen')
+		const module = await start([device])
+		expect(device.ContentDirectoryService.Events.listenerCount(ServiceEvents.ServiceEvent)).toBe(1)
+
+		await module.instance.destroy()
+
+		expect(device.ContentDirectoryService.Events.listenerCount(ServiceEvents.ServiceEvent)).toBe(0)
+		expect(device.AlarmClockService.Events.listenerCount(ServiceEvents.ServiceEvent)).toBe(0)
+	})
+})
 
 describe('speaker updates', () => {
 	it.each([

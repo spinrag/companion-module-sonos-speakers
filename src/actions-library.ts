@@ -90,7 +90,8 @@ export function GetLibraryActions(
 	return {
 		[ActionId.PlayFavourite]: {
 			name: 'Play favourite',
-			description: 'Play a Sonos favourite. Favourites are loaded when the module connects.',
+			description:
+				'Play a Sonos favourite. The list is reloaded whenever favourites are changed, for example in the Sonos app.',
 			options: [DevicePicker(devices), ItemPicker('Favourite', 'favourite', ctx.favourites)],
 			callback: async (action) => {
 				const device = getDevice(ctx, action)
@@ -103,7 +104,8 @@ export function GetLibraryActions(
 		},
 		[ActionId.PlayRadioStation]: {
 			name: 'Play radio station',
-			description: "Play one of the TuneIn 'My Radio Stations'. Stations are loaded when the module connects.",
+			description:
+				"Play one of the TuneIn 'My Radio Stations'. The list is reloaded whenever the stations are changed.",
 			options: [DevicePicker(devices), ItemPicker('Station', 'station', ctx.radioStations)],
 			callback: async (action) => {
 				const device = getDevice(ctx, action)
@@ -116,7 +118,7 @@ export function GetLibraryActions(
 		},
 		[ActionId.RefreshLists]: {
 			name: 'Refresh favourites, stations and alarms',
-			description: 'Reload the lists from the speakers, for example after changing favourites in the Sonos app',
+			description: 'Reload the lists from the speakers now. They also reload by themselves a moment after they change',
 			options: [],
 			callback: async () => {
 				await ctx.refresh()
@@ -159,7 +161,7 @@ export function GetLibraryActions(
 		},
 		[ActionId.AlarmEnabled]: {
 			name: 'Enable/disable alarm',
-			description: 'Alarms are loaded when the module connects',
+			description: 'The list of alarms is reloaded whenever the alarms are changed',
 			options: [
 				{
 					type: 'dropdown',

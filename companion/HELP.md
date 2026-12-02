@@ -7,7 +7,7 @@ Control Sonos speakers on your network. Pick any one Sonos speaker from the list
 - Playback: play/pause, stop, next/previous, seek, repeat, shuffle, crossfade, sleep timer
 - Queue: play a queue track, clear the queue, remove the current track, switch to the queue
 - Inputs: line-in, TV (soundbars), load a stream URI
-- Favourites and radio: play a Sonos favourite or TuneIn radio station (loaded when the module connects, use _Refresh favourites, stations and alarms_ after changing them)
+- Favourites and radio: play a Sonos favourite or TuneIn radio station (the lists reload by themselves a moment after favourites, stations or alarms are changed, for example in the Sonos app; _Refresh favourites, stations and alarms_ reloads them straight away)
 - Track progress: Track time display (choose what the progress buttons of a speaker show: time left, time played, length or percent, or cycle through them)
 - Volume: set/adjust volume (both with an optional fade time in seconds), mute, ramp volume, group volume, group mute
 - Grouping: join group, leave group, party mode, transfer playback
